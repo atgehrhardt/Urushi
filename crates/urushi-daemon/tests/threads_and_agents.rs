@@ -113,6 +113,33 @@ async fn a_thread_can_have_a_named_branch_and_no_first_tab() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_repo_without_commits_says_to_make_one_first() {
+    let home = temp_home();
+    let repo = std::fs::canonicalize(home.path()).unwrap().join("empty");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q", "-b", "master"]);
+    let daemon = Daemon::start(&home.path().join("home")).await;
+    let (client, _events) = daemon.connect().await;
+    let project = client.add_repo(repo.to_str().unwrap(), "").await.unwrap();
+
+    // The unborn branch HEAD names, asked for by name or left to the default.
+    for base in ["master", ""] {
+        let err = client
+            .create_thread(&project.id, "First", base)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), Some(v1::ErrorCode::InvalidArgument), "{err}");
+        assert!(
+            err.to_string().contains("has no commits yet")
+                && err.to_string().contains("\"master\""),
+            "{err}"
+        );
+    }
+    assert!(branches(&repo).is_empty(), "no branch is left behind");
+    daemon.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn agent_tabs_type_the_agent_command_into_a_shell() {
     let home = temp_home();
     let fixture = repo(home.path());
