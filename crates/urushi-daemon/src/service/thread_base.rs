@@ -144,7 +144,8 @@ pub(super) fn start_ref(
 
 /// The ref to branch from (`base_ref`, else the repo's current branch, else `HEAD`) and
 /// the commit it points to. A ref that doesn't exist is the user's mistake, so it is
-/// reported as such rather than as a git failure.
+/// reported as such rather than as a git failure. So is a repo with no commits yet
+/// (`git init` and nothing more): its branch is unborn, and a worktree needs a commit.
 fn resolve_base(
     git: &dyn Git,
     repo: &Path,
@@ -156,9 +157,21 @@ fn resolve_base(
     };
     match git.resolve_commit(repo, &base) {
         Ok(commit) => Ok((base, commit)),
-        Err(GitError::Failed { .. }) => Err(ServiceError::Invalid(format!(
-            "cannot start from {base:?}: no branch, tag or commit has that name"
-        ))),
+        Err(GitError::Failed { .. }) => Err(ServiceError::Invalid(missing_base(git, repo, &base))),
         Err(e) => Err(e.into()),
     }
+}
+
+/// Why `base` can't be started from: the repo has no commits at all, or nothing has
+/// that name.
+fn missing_base(git: &dyn Git, repo: &Path, base: &str) -> String {
+    if git.resolve_commit(repo, "HEAD").is_ok() {
+        return format!("cannot start from {base:?}: no branch, tag or commit has that name");
+    }
+    let branch = git
+        .current_branch(repo)
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| base.to_owned());
+    format!("this repo has no commits yet: make a first commit on {branch:?}, then start a thread")
 }

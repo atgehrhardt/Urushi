@@ -28,7 +28,7 @@ The one exception is a project's [parent-branch thread](project-parent-branch.md
 
   Each step's duration is logged at debug level ("create thread" `timing` lines; run the daemon with `URUSHI_LOG=urushi_daemon=debug`).
 
-  If any step fails, everything is rolled back. A base ref that doesn't resolve is reported as `INVALID_ARGUMENT` ("no branch, tag or commit has that name"), an invalid branch name as `INVALID_ARGUMENT`, an existing one as `CONFLICT`.
+  If any step fails, everything is rolled back. A base ref that doesn't resolve is reported as `INVALID_ARGUMENT` ("no branch, tag or commit has that name"), an invalid branch name as `INVALID_ARGUMENT`, an existing one as `CONFLICT`. A repo with no commits yet (its branch is unborn, so there is nothing to branch from) is also `INVALID_ARGUMENT`, asking for a first commit on that branch; Urushi never makes that commit itself.
 - **Ownership** is decided in `urushi_core::ownership::owned_branches` from facts the daemon gathers. Those facts include the worktree's own HEAD reflog and the branches that existed before the thread.
 - **Deletion** has two steps:
   1. `PlanThreadDeletion` returns a `DeletionPlan` and a token.
